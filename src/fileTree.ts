@@ -1,5 +1,6 @@
 import { readDir, stat, mkdir, rename, remove, exists, writeTextFile, writeFile, readFile, watch } from '@tauri-apps/plugin-fs'
 import { t } from './i18n'
+import { isPathInside } from './core/pathCompare'
 
 export type FileTreeOptions = {
   // 获取库根目录（未设置时返回 null）
@@ -104,6 +105,7 @@ let _watchRefreshPending = false
 // 渲染也可能被多处触发（切库/监听/手动刷新），必须支持“后来的覆盖先来的”，避免中途清空造成闪烁
 let _renderJobId = 0
 let _renderLoadingTimer: number | null = null
+const MAX_DIRECTORY_PROBE_READS = 128
 
 function resetWatchRefreshScheduler() {
   try {
@@ -121,15 +123,12 @@ function isRelevantWatchEvent(ev: any): boolean {
   try {
     const t = ev?.type as any
     if (!t) return true
-    if (t === 'any') return true
-    if (t === 'other') return true
-    if (typeof t === 'object') {
-      if (t.access) return false
-      if (t.create || t.modify || t.remove) return true
-      // 未知事件类型：宁可刷新一次，也不要悄悄不同步
-      return true
-    }
+    if (typeof t === 'object' && t.access) return false
+    const paths = Array.isArray(ev?.paths) ? ev.paths.map((p: unknown) => String(p || '')) : []
+    // 已排除目录的变化不会影响文件树，不应触发整棵树重扫。
+    if (paths.length > 0 && paths.every((path: string) => path.split(/[\\/]+/).some(shouldSkipLibraryDir))) return false
   } catch {}
+  // 未知事件类型：宁可刷新一次，也不要悄悄不同步。
   return true
 }
 
@@ -256,11 +255,10 @@ export function clearFolderOrderForParent(parent: string) {
 }
 
 function sep(p: string): string { return p.includes('\\') ? '\\' : '/' }
-function norm(p: string): string { return p.replace(/[\\/]+/g, sep(p)) }
 function join(a: string, b: string): string { const s = sep(a); return (a.endsWith(s) ? a : a + s) + b }
 function base(p: string): string { return p.split(/[\\/]+/).slice(0, -1).join(sep(p)) }
 function nameOf(p: string): string { const n = p.split(/[\\/]+/).pop() || p; return n }
-function isInside(root: string, p: string): boolean { const r = norm(root).toLowerCase(); const q = norm(p).toLowerCase(); const s = r.endsWith(sep(r)) ? r : r + sep(r); return q.startsWith(s) }
+function isInside(root: string, p: string): boolean { return isPathInside(root, p) }
 function shouldSkipLibraryDir(p: string): boolean {
   const n = nameOf(p).trim().toLowerCase()
   return n === 'ebwebview'
@@ -465,6 +463,7 @@ async function listDir(root: string, dir: string): Promise<{ name: string; path:
   let ents: any[] = []
   try { ents = await readDir(dir, { recursive: false } as any) as any[] } catch { ents = [] }
   const dirs: { name: string; path: string; isDir: boolean; mtime?: number }[] = []
+  const probeBudget = { remaining: MAX_DIRECTORY_PROBE_READS }
   // 仅展示指定后缀的文档（内置 + ASP 扩展）
   await ensureAdditionalSuffixCache()
   const allow = state.additionalSuffixAllow || new Set(['md', 'markdown', 'txt', 'pdf'])
@@ -482,7 +481,7 @@ async function listDir(root: string, dir: string): Promise<{ name: string; path:
     if (isDir) {
       if (shouldSkipLibraryDir(p)) continue
       // 仅保留“包含受支持文档(递归)”的目录
-      if (await dirHasSupportedDocRecursive(p, allow)) {
+      if (await dirHasSupportedDocRecursive(p, allow, 20, probeBudget)) {
         dirs.push({ name: nameOf(p), path: p, isDir: true, mtime: needMtime ? toMtimeMs(st) : undefined })
       }
     } else {
@@ -529,7 +528,12 @@ async function listDir(root: string, dir: string): Promise<{ name: string; path:
 }
 
 // 递归判断目录是否包含受支持文档（带缓存）
-async function dirHasSupportedDocRecursive(dir: string, allow: Set<string>, depth = 20): Promise<boolean> {
+async function dirHasSupportedDocRecursive(
+  dir: string,
+  allow: Set<string>,
+  depth = 20,
+  budget = { remaining: MAX_DIRECTORY_PROBE_READS },
+): Promise<boolean> {
   try {
     if (shouldSkipLibraryDir(dir)) { hasDocCache.set(dir, false); return false }
     if (hasDocCache.has(dir)) return hasDocCache.get(dir) as boolean
@@ -537,6 +541,9 @@ async function dirHasSupportedDocRecursive(dir: string, allow: Set<string>, dept
 
     const p = (async (): Promise<boolean> => {
       if (depth <= 0) { hasDocCache.set(dir, false); return false }
+      // 预算耗尽时保留目录，避免为隐藏空目录而扫描整棵大树。
+      if (budget.remaining <= 0) return true
+      budget.remaining--
       let entries: any[] = []
       try { entries = await readDir(dir, { recursive: false } as any) as any[] } catch { entries = [] }
       // 先扫描本层文件
@@ -556,7 +563,7 @@ async function dirHasSupportedDocRecursive(dir: string, allow: Set<string>, dept
         let isDir = false
          if ((it as any)?.isDirectory !== undefined) { isDir = !!(it as any)?.isDirectory } else { try { isDir = !!(await stat(full) as any)?.isDirectory } catch { isDir = false } }
         if (isDir) {
-          const ok = await dirHasSupportedDocRecursive(full, allow, depth - 1)
+          const ok = await dirHasSupportedDocRecursive(full, allow, depth - 1, budget)
           if (ok) { hasDocCache.set(dir, true); return true }
         }
       }

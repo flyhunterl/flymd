@@ -201,6 +201,7 @@ import { CONFIG_BACKUP_FILE_EXT, formatBackupTimestamp } from './core/configBack
 import { pluginNotice } from './core/pluginNotice'
 import { shouldSanitizePreview } from './core/sanitize'
 import { isLikelyLocalPath } from './core/pathUtils'
+import { normalizePathForCompare, samePathLoose } from './core/pathCompare'
 // 应用版本号（用于窗口标题/关于弹窗）
 
 // UI 缩放与预览宽度（已拆分到 core/uiZoom.ts）
@@ -5447,14 +5448,6 @@ async function switchToPreviewAfterOpen() {
 
 
 // 显示/隐藏 关于 弹窗
-function normalizePathForCompare(p: string): string {
-  return normalizePath(p).replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase()
-}
-
-function samePathLoose(a: string, b: string): boolean {
-  return normalizePathForCompare(a) === normalizePathForCompare(b)
-}
-
 function getParentDir(path: string): string {
   const p = normalizePath(path).trim()
   const idx = Math.max(p.lastIndexOf('/'), p.lastIndexOf('\\'))
