@@ -1,4 +1,5 @@
 import { getSymbolAutoCompletionEnabled } from './core/symbolAutoCompletion'
+import { shouldSkipExistingCloser } from './core/editorInput'
 
 // IME compatibility patch: delegate events globally, act only on #editor in edit mode
 (function () {
@@ -190,9 +191,9 @@ import { getSymbolAutoCompletionEnabled } from './core/symbolAutoCompletion'
           }
         }
         if (data.length === 1) {
-          // 跳过右侧闭合
+          // 只跳过自动补全符号的右侧闭合，普通字符始终按原位置插入
           const close = codeClose(data)
-          if (!close && val[s] === data && s === e) { ev.preventDefault(); ta.selectionStart = ta.selectionEnd = s + 1; rememberPrev(); return }
+          if (shouldSkipExistingCloser(data, val, s, s !== e)) { ev.preventDefault(); ta.selectionStart = ta.selectionEnd = s + 1; rememberPrev(); return }
           if (close) {
             ev.preventDefault()
             const mid = val.slice(s, e)
@@ -347,8 +348,8 @@ import { getSymbolAutoCompletionEnabled } from './core/symbolAutoCompletion'
             }
             rememberPrev(); return
           }
-          // skip right closer
-          if (!hadSel && prev.slice(a, a + 1) === inserted) {
+          // 只对成对符号跳过右侧闭合，不能吞掉普通字符
+          if (shouldSkipExistingCloser(inserted, prev, a, hadSel)) {
             ta.selectionStart = ta.selectionEnd = a + 1; rememberPrev(); return
           }
         }

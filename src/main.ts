@@ -13,6 +13,7 @@ import { t, fmtStatus, getLocalePref, setLocalePref, getLocale, tLocale } from '
 import { getPasteUrlTitleFetchEnabled } from './core/pasteUrlTitle'
 import { getPasteRemoteImagesEnabled } from './core/pasteRemoteImages'
 import { getSymbolAutoCompletionEnabled } from './core/symbolAutoCompletion'
+import { ensurePreviewHeadingIds, findPreviewHeadingById, makePreviewHeadingId } from './core/headingIds'
 // KaTeX 样式改为按需动态加载（首次检测到公式时再加载）
 // markdown-it 和 DOMPurify 改为按需动态 import，类型仅在编译期引用
 import type MarkdownIt from 'markdown-it'
@@ -1786,32 +1787,6 @@ function fileUrlToPreviewPath(input: string): string | null {
 
 function normalizePreviewAnchorText(input: string): string {
   try { return decodeURIComponent(String(input || '')) } catch { return String(input || '') }
-}
-
-function makePreviewHeadingId(text: string, index: number): string {
-  const base = normalizePreviewAnchorText(text)
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9\u4e00-\u9fa5\s-]/gi, '')
-    .replace(/\s+/g, '-')
-    .slice(0, 64)
-  return base || `toc-${index}`
-}
-
-function ensurePreviewHeadingIds(root: ParentNode): void {
-  try {
-    const used = new Set<string>()
-    const heads = Array.from(root.querySelectorAll('h1,h2,h3,h4,h5,h6')) as HTMLElement[]
-    heads.forEach((h, idx) => {
-      let id = String(h.getAttribute('id') || '').trim()
-      if (!id) id = makePreviewHeadingId(h.textContent || '', idx)
-      const base = id
-      let n = 1
-      while (used.has(id)) id = `${base}-${n++}`
-      used.add(id)
-      if (h.getAttribute('id') !== id) h.setAttribute('id', id)
-    })
-  } catch {}
 }
 
 function isPreviewHashLink(href: string): boolean {
@@ -5762,9 +5737,10 @@ function renderOutlinePanel() {
     // 优先从当前上下文（WYSIWYG/预览）提取标题（仅在对应模式下启用）
     const ctx = getOutlineContext(true)
     const heads = ctx.heads
+    const useDomHeads = (wysiwyg || mode === 'preview') && heads.length > 0
+    if (useDomHeads && ctx.bodyEl) ensurePreviewHeadingIds(ctx.bodyEl)
     // level: 标题级别；id: DOM 锚点或逻辑标识；text: 显示文本；offset: 源码中的大致字符偏移（仅源码模式下用于跳转）
     const items: { level: number; id: string; text: string; offset?: number }[] = []
-    const useDomHeads = (wysiwyg || mode === 'preview') && heads.length > 0
     if (useDomHeads) {
       heads.forEach((h, idx) => {
         const tag = (h.tagName || 'H1').toUpperCase()
@@ -5891,7 +5867,8 @@ function renderOutlinePanel() {
         if (wysiwyg || mode === 'preview') {
           if (!id) return
           try {
-            const target = document.getElementById(id)
+            const body = getOutlineContext(false).bodyEl
+            const target = body ? findPreviewHeadingById(body, id) : null
             if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' })
           } catch {}
           return
