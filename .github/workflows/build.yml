@@ -18,7 +18,7 @@ jobs:
           - platform: ubuntu-22.04
             os: Linux
             arch: x64
-          - platform: macos-14
+          - platform: macos-15
             os: macOS
             arch: universal
 
@@ -205,8 +205,9 @@ jobs:
             flymd-Windows-x64-portable/**/*
             flymd-Linux-x64/**/*
             flymd-macOS-universal/**/*
-          draft: true
-          generate_release_notes: true
+          body_path: release-notes/v1.4.5.md
+          draft: false
+          generate_release_notes: false
 
 
 
