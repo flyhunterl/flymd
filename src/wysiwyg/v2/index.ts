@@ -30,7 +30,14 @@ import { maybeConvertHtmlTableBlocksToGfm } from './plugins/htmlTable'
 import { guardStrongBoundaryForCommonMark, stripStrongBoundaryGuard } from '../../plugins/strongBoundaryCompat'
 import { remarkMathPlugin, katexOptionsCtx, mathInlineSchema, mathBlockSchema, mathInlineInputRule, mathBlockInputRule } from '@milkdown/plugin-math'
 import { liftListItem, sinkListItem } from 'prosemirror-schema-list'
-import { deleteColumn, deleteRow } from 'prosemirror-tables'
+import {
+  addColumnAfter,
+  addColumnBefore,
+  addRowAfter,
+  addRowBefore,
+  deleteColumn,
+  deleteRow,
+} from 'prosemirror-tables'
 // 注：保留 automd 插件以提供编辑功能，通过 CSS 隐藏其 UI 组件
 // 引入富文本所见视图的必要样式（避免工具条/布局错乱导致不可编辑/不可滚动）
 // 注：不直接导入 @milkdown/crepe/style.css，避免 Vite 对未导出的样式路径解析失败。
@@ -230,6 +237,22 @@ export function wysiwygV2DeleteTableRow(target: HTMLElement | null): boolean {
 
 export function wysiwygV2DeleteTableColumn(target: HTMLElement | null): boolean {
   return runWysiwygTableCommandByDom(target, deleteColumn as any)
+}
+
+export function wysiwygV2InsertTableRowBefore(target: HTMLElement | null): boolean {
+  return runWysiwygTableCommandByDom(target, addRowBefore as any)
+}
+
+export function wysiwygV2InsertTableRowAfter(target: HTMLElement | null): boolean {
+  return runWysiwygTableCommandByDom(target, addRowAfter as any)
+}
+
+export function wysiwygV2InsertTableColumnBefore(target: HTMLElement | null): boolean {
+  return runWysiwygTableCommandByDom(target, addColumnBefore as any)
+}
+
+export function wysiwygV2InsertTableColumnAfter(target: HTMLElement | null): boolean {
+  return runWysiwygTableCommandByDom(target, addColumnAfter as any)
 }
 
 function toLocalAbsFromSrc(src: string): string | null {

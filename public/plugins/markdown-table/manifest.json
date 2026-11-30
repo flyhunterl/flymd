@@ -1,13 +1,13 @@
 {
   "id": "markdown-table",
   "name": "Markdown 表格助手",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "author": "flyMD",
-  "description": "在光标处快速插入 Markdown 表格",
+  "description": "插入 Markdown 表格，并在所见模式中插入表格行与列",
   "i18n": {
     "en": {
       "name": "Markdown Table Helper",
-      "description": "Quickly insert Markdown tables at the cursor position."
+      "description": "Insert Markdown tables, rows, and columns in WYSIWYG mode."
     }
   },
   "homepage": "https://github.com/flyhunterl/flymd",

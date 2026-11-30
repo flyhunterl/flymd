@@ -14,12 +14,13 @@ import { getPasteUrlTitleFetchEnabled } from './core/pasteUrlTitle'
 import { getPasteRemoteImagesEnabled } from './core/pasteRemoteImages'
 import { getSymbolAutoCompletionEnabled } from './core/symbolAutoCompletion'
 import { ensurePreviewHeadingIds, findPreviewHeadingById, makePreviewHeadingId } from './core/headingIds'
+import { createWysiwygTableCommands } from './wysiwyg/v2/tableMenu'
 // KaTeX 样式改为按需动态加载（首次检测到公式时再加载）
 // markdown-it 和 DOMPurify 改为按需动态 import，类型仅在编译期引用
 import type MarkdownIt from 'markdown-it'
 import type { LocalePref } from './i18n'
 // WYSIWYG: 锚点插件与锚点同步（用于替换纯比例同步）
-import { enableWysiwygV2, disableWysiwygV2, wysiwygV2ToggleBold, wysiwygV2ToggleItalic, wysiwygV2ApplyLink, wysiwygV2GetSelectedText, wysiwygV2FindNext, wysiwygV2FindPrev, wysiwygV2ReplaceOne as wysiwygV2ReplaceOneSel, wysiwygV2ReplaceAllInDoc, wysiwygV2ReplaceAll, wysiwygV2HandleListTab, wysiwygV2DeleteTableRow, wysiwygV2DeleteTableColumn } from './wysiwyg/v2/index'
+import { enableWysiwygV2, disableWysiwygV2, wysiwygV2ToggleBold, wysiwygV2ToggleItalic, wysiwygV2ApplyLink, wysiwygV2GetSelectedText, wysiwygV2FindNext, wysiwygV2FindPrev, wysiwygV2ReplaceOne as wysiwygV2ReplaceOneSel, wysiwygV2ReplaceAllInDoc, wysiwygV2ReplaceAll, wysiwygV2HandleListTab, wysiwygV2DeleteTableRow, wysiwygV2DeleteTableColumn, wysiwygV2InsertTableRowBefore, wysiwygV2InsertTableRowAfter, wysiwygV2InsertTableColumnBefore, wysiwygV2InsertTableColumnAfter } from './wysiwyg/v2/index'
 import { setWysiwygPreload } from './wysiwyg/v2/silentTransition'
 // Tauri 插件（v2）
 // Tauri 对话框：使用 ask 提供原生确认，避免浏览器 confirm 在关闭事件中失效
@@ -1169,6 +1170,26 @@ async function togglePortableModeFromMenu(): Promise<void> {
 
 async function buildBuiltinContextMenuItems(ctx: ContextMenuContext): Promise<ContextMenuItemConfig[]> {
   const items: ContextMenuItemConfig[] = []
+  if (ctx.wysiwygTableCommands) {
+    return [
+      {
+        label: t('ctx.table.deleteRow') || '删除行',
+        icon: '🗑️',
+        tooltip: '删除当前单元格所在行',
+        onClick: (c) => {
+          try { wysiwygV2DeleteTableRow((c.targetElement as any) || null) } catch {}
+        },
+      },
+      {
+        label: t('ctx.table.deleteColumn') || '删除列',
+        icon: '🗑️',
+        tooltip: '删除当前单元格所在列',
+        onClick: (c) => {
+          try { wysiwygV2DeleteTableColumn((c.targetElement as any) || null) } catch {}
+        },
+      },
+    ]
+  }
   const tempLibraryActive = isTemporaryLibraryActive()
   const syncCfg = tempLibraryActive ? null : await (async () => { try { return await getWebdavSyncConfig() } catch { return null as any } })()
   const syncEnabled = !tempLibraryActive && !!syncCfg?.enabled
@@ -1331,6 +1352,15 @@ async function buildBuiltinContextMenuItems(ctx: ContextMenuContext): Promise<Co
 // ============ 右键菜单系统 ============
 
 // 构建右键菜单上下文
+function buildWysiwygTableCommands(target: HTMLElement | null): ContextMenuContext['wysiwygTableCommands'] {
+  return createWysiwygTableCommands(target, wysiwygV2Active, {
+    insertRowBefore: () => wysiwygV2InsertTableRowBefore(target),
+    insertRowAfter: () => wysiwygV2InsertTableRowAfter(target),
+    insertColumnBefore: () => wysiwygV2InsertTableColumnBefore(target),
+    insertColumnAfter: () => wysiwygV2InsertTableColumnAfter(target),
+  })
+}
+
 function buildContextMenuContext(e: MouseEvent): ContextMenuContext {
   try {
     const sel = editor.selectionStart || 0
@@ -1342,20 +1372,24 @@ function buildContextMenuContext(e: MouseEvent): ContextMenuContext {
         text = wysSel
       } catch {}
     }
+    const targetElement = (e.target as HTMLElement | null) || null
     return {
       selectedText: text,
       cursorPosition: sel,
       mode: wysiwygV2Active ? 'wysiwyg' : mode,
       filePath: currentFilePath,
-      targetElement: (e.target as HTMLElement | null) || null,
+      targetElement,
+      wysiwygTableCommands: buildWysiwygTableCommands(targetElement),
     }
   } catch {
+    const targetElement = (e.target as HTMLElement | null) || null
     return {
       selectedText: '',
       cursorPosition: 0,
       mode: mode,
       filePath: currentFilePath,
-      targetElement: (e.target as HTMLElement | null) || null,
+      targetElement,
+      wysiwygTableCommands: buildWysiwygTableCommands(targetElement),
     }
   }
 }

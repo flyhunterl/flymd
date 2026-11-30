@@ -627,10 +627,46 @@ export function activate(context) {
   context.addContextMenuItem({
     label: mtText('插入表格…', 'Insert table…'),
     icon: '📊',
+    scope: 'table',
     condition: (ctx) => ctx.mode === 'edit' || ctx.mode === 'wysiwyg',
     onClick: () => {
       openTablePicker(context);
     }
+  });
+
+  // 所见模式表格编辑：实际文档事务由宿主通过 ProseMirror 命令执行。
+  context.addContextMenuItem({
+    label: mtText('插入行', 'Insert row'),
+    icon: '↕️',
+    scope: 'table',
+    condition: (ctx) => ctx.mode === 'wysiwyg' && !!ctx.wysiwygTableCommands,
+    children: [
+      {
+        label: mtText('在上方插入', 'Insert above'),
+        onClick: (ctx) => { try { ctx.wysiwygTableCommands?.insertRowBefore() } catch {} },
+      },
+      {
+        label: mtText('在下方插入', 'Insert below'),
+        onClick: (ctx) => { try { ctx.wysiwygTableCommands?.insertRowAfter() } catch {} },
+      },
+    ],
+  });
+
+  context.addContextMenuItem({
+    label: mtText('插入列', 'Insert column'),
+    icon: '↔️',
+    scope: 'table',
+    condition: (ctx) => ctx.mode === 'wysiwyg' && !!ctx.wysiwygTableCommands,
+    children: [
+      {
+        label: mtText('在左侧插入', 'Insert left'),
+        onClick: (ctx) => { try { ctx.wysiwygTableCommands?.insertColumnBefore() } catch {} },
+      },
+      {
+        label: mtText('在右侧插入', 'Insert right'),
+        onClick: (ctx) => { try { ctx.wysiwygTableCommands?.insertColumnAfter() } catch {} },
+      },
+    ],
   });
 }
 

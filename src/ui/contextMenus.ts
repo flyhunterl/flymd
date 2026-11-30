@@ -14,10 +14,19 @@ export type ContextMenuContext = {
   filePath: string | null
   // 右键命中的原始 DOM 元素（用于判断是否点在图片等特殊节点上）
   targetElement?: HTMLElement | null
+  // 仅所见模式表格单元格提供，供插件通过宿主事务安全修改表格。
+  wysiwygTableCommands?: {
+    insertRowBefore(): boolean
+    insertRowAfter(): boolean
+    insertColumnBefore(): boolean
+    insertColumnAfter(): boolean
+  }
 }
 
 export type ContextMenuItemConfig = {
   label: string
+  // 表格单元格右键菜单只显示显式标记的表格操作。
+  scope?: 'table'
   icon?: string
   condition?: (ctx: ContextMenuContext) => boolean
   onClick?: (ctx: ContextMenuContext) => void | Promise<void>
@@ -195,7 +204,10 @@ export async function showContextMenu(
     removeContextMenu()
 
     // 根据插件菜单可见性过滤右键菜单项
-    const visiblePluginItems = opts.pluginItems.filter((item) => {
+    const scopedPluginItems = ctx.wysiwygTableCommands
+      ? opts.pluginItems.filter((item) => item?.config?.scope === 'table')
+      : opts.pluginItems
+    const visiblePluginItems = scopedPluginItems.filter((item) => {
       try {
         const vis = getPluginMenuVisibility(item.pluginId)
         return vis.contextMenu !== false

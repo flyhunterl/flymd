@@ -117,7 +117,7 @@
     {
       "homepage": "https://github.com/flyhunterl/flymd",
       "name": "Markdown 表格助手",
-      "description": "在光标处快速插入 Markdown 表格",
+      "description": "插入 Markdown 表格，并在所见模式中插入表格行与列",
       "author": "flyMD",
       "id": "markdown-table",
       "featured": true,

@@ -1290,6 +1290,7 @@ body > .block-menu { display: none !important; }
 }
 .container.wysiwyg-v2 .ProseMirror table {
   width: auto;
+  min-width: 100%;
   max-width: 100%;
   border-collapse: separate;
   border-spacing: 0;
@@ -1302,7 +1303,7 @@ body > .block-menu { display: none !important; }
 .container.wysiwyg-v2 .ProseMirror td {
   border-right: 1px solid var(--table-border);
   border-bottom: 1px solid var(--table-border);
-  padding: 10px 14px;
+  padding: 10px 16px;
   text-align: left;
   vertical-align: middle;
   transition: background var(--transition-fast);
@@ -1315,9 +1316,15 @@ body > .block-menu { display: none !important; }
   border-bottom: none;
 }
 .container.wysiwyg-v2 .ProseMirror th {
+  padding: 12px 16px;
   background: var(--table-header-bg);
   color: var(--table-header-fg);
   font-weight: 600;
+}
+.container.wysiwyg-v2 .ProseMirror table th > p,
+.container.wysiwyg-v2 .ProseMirror table td > p {
+  margin-block: 0 !important;
+  text-indent: 0 !important;
 }
 .container.wysiwyg-v2 .ProseMirror tbody tr:nth-child(even) {
   background: rgba(241, 245, 249, 0.5);
