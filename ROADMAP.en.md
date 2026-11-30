@@ -2,6 +2,13 @@
 
 [简体中文](ROADMAP.md) | [English](ROADMAP.en.md)
 
+## Update v1.4.5
+- Fixed: Typing a character that matches the character to the right of the caret no longer drops the newly typed character in source mode.
+- Fixed: Outline navigation targets the corresponding heading in Source, Preview, and WYSIWYG modes, with unique anchors for duplicate headings.
+- Fixed: Windows paths now match saved library roots consistently; large file trees limit recursive probes and ignore watcher events from excluded cache folders.
+- Added: Markdown Table Helper can insert rows and columns in WYSIWYG mode, and table-cell context menus show only table actions.
+- Improved: WYSIWYG table width, paragraph spacing, and cell padding now match Reading mode more closely.
+
 ## Update v1.4.4
 - Added: Theme Settings now includes a “Default outline tab” toggle; when enabled, the left library panel opens the Outline tab by default instead of the Files tab
 - Added: Theme Settings now includes a “Disable update checks” toggle; when enabled, both startup background checks and the manual update button stop checking for new versions
