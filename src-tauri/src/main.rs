@@ -15,6 +15,15 @@ use std::sync::OnceLock;
 
 #[cfg(target_os = "linux")]
 fn init_linux_render_env() {
+  #[link(name = "X11")]
+  extern "C" {
+    fn XInitThreads() -> std::os::raw::c_int;
+  }
+
+  // 必须在 GTK 初始化和图形线程启动前调用，否则 Xlib/XCB 会因并发访问而崩溃。
+  // 此时仍在程序入口的主线程，尚未创建 Tauri 运行时。
+  assert_ne!(unsafe { XInitThreads() }, 0, "无法初始化 X11 多线程支持");
+
   // Linux 默认禁用 WebKitGTK 的 DMABUF 渲染，降低白屏概率；若用户显式设置则尊重用户配置
   use std::env;
   if env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {

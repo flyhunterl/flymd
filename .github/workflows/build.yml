@@ -66,10 +66,15 @@ jobs:
             wget \
             file \
             patchelf \
+            libx11-dev \
             libxdo-dev \
             libssl-dev \
             libayatana-appindicator3-dev \
-            librsvg2-dev
+            librsvg2-dev \
+            xvfb \
+            xauth \
+            xdotool \
+            dbus-x11
 
       - name: Install Tauri CLI
         run: npm i -D @tauri-apps/cli@^2
@@ -138,6 +143,17 @@ jobs:
       - name: Build Tauri app (Linux)
         if: matrix.platform == 'ubuntu-22.04'
         run: npm run tauri:build -- --bundles deb appimage
+
+      - name: Test AppImage startup (Linux)
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          shopt -s nullglob
+          appimages=(src-tauri/target/release/bundle/appimage/*.AppImage)
+          if [ "${#appimages[@]}" -ne 1 ]; then
+            echo "::error::Expected exactly one AppImage"
+            exit 1
+          fi
+          xvfb-run -a bash scripts/test-linux-appimage.sh "${appimages[0]}"
 
       - name: Create portable zip (Windows)
         if: matrix.os == 'Windows'
